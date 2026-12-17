@@ -8,7 +8,7 @@
 | `docs/PRD.MD` | 기획서 |
 | `docs/PROJECT.md` | 이 문서 |
 | `firebase.json` | Firebase Hosting 설정 |
-| `.firebaserc` | 배포할 Firebase 프로젝트 ID (`dinosourgame-ccb04`) |
+| `.firebaserc` | 배포할 Firebase 프로젝트 ID (`dinosourgame-f0fa0`) |
 
 ## 저장과 배포
 
@@ -29,7 +29,7 @@ firebase deploy --only hosting
 
 배포할 프로젝트는 `.firebaserc`에 정해 두어 따로 고르지 않아도 된다. 로그인은 이 프로젝트를 만든 구글 계정으로 한다.
 
-배포가 끝나면 게임 주소가 표시된다. 기본 주소는 보통 https://dinosourgame-ccb04.web.app 이다.
+배포가 끝나면 게임 주소가 표시된다. 기본 주소는 보통 https://dinosourgame-f0fa0.web.app 이다.
 
 ## 자동 배포 (선택)
 
