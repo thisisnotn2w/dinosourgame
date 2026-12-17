@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아기공룡 달리기</title>
+<meta name="claude:search" content="A one-button endless runner game in Korean. A round coral baby dinosaur runs through pale cream hills on a warm cream page with a serif title and a dark settings card, jumping over rocks and mushrooms and ducking under dragonflies. Sliders change gravity, jump power and speed while playing. Also known as a dino game, jump game or offline runner.">
+<style>
+:root{color-scheme:light;--primary:#cc785c;--primary-active:#a9583e;--ink:#141413;--body:#3d3d3a;--muted:#6c6a64;--hairline:#e6dfd8;--canvas:#faf9f5;--dark:#181715;--dark-up:#252320;--on-dark:#faf9f5;--on-dark-soft:#a09d96;
+--serif:"Noto Serif KR","Tiempos Headline",Garamond,AppleMyungjo,Batang,serif;--sans:Inter,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--canvas);color:var(--body);font:16px/1.55 var(--sans);overflow-x:clip}
+main{max-width:1100px;margin:auto;padding:32px 16px 48px}
+h1,h2{font-family:var(--serif);font-weight:400;margin:0}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.1;letter-spacing:-1px;color:var(--ink)}
+button{font:500 15px/1.2 var(--sans);min-height:48px;padding:12px 20px;border:1px solid var(--hairline);border-radius:8px;background:var(--canvas);color:var(--ink);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#bj{background:var(--primary);border-color:var(--primary);color:#fff}#bj:active{background:var(--primary-active);border-color:var(--primary-active)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;box-shadow:0 0 0 6px #cc785c26}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:end;margin-bottom:24px}
+#hud{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;aspect-ratio:8/4;border-radius:16px;touch-action:none;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 0}.row button{flex:1 1 120px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px 32px;background:var(--dark);color:var(--on-dark);border-radius:12px;padding:clamp(24px,4vw,32px);margin-top:32px}
+.set h2{grid-column:1/-1;font-size:clamp(22px,4vw,28px);line-height:1.2;letter-spacing:-.3px;margin-bottom:8px}
+.set button{background:var(--dark-up);border-color:var(--dark-up);color:var(--on-dark)}
+label{display:block}output{float:right;color:var(--on-dark-soft);font-variant-numeric:tabular-nums}input{width:100%;height:44px;accent-color:var(--primary);margin:0}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Noto+Serif+KR:wght@400&display=swap">
+</head>
+<body><main>
+<header><h1>아기공룡 달리기</h1><div id="hud">최고 0점</div></header>
+<canvas id="cv" tabindex="0" aria-label="게임 화면. 스페이스로 점프, 아래 화살표로 숙이기"></canvas>
+<div class="row"><button id="bj">점프 (스페이스, ↑)</button><button id="bd">숙이기 (↓)</button><button id="bp">일시정지 (P)</button></div>
+<section class="set"><h2>숫자를 바꾸면 게임이 달라져요</h2>
+<label>중력 <output id="og"></output><input id="g" type="range" min="1200" max="4000" step="100" value="3200"></label>
+<label>점프 힘 <output id="oj"></output><input id="j" type="range" min="600" max="1200" step="20" value="1000"></label>
+<label>시작 속도 <output id="os"></output><input id="s" type="range" min="200" max="800" step="20" value="480"></label>
+<div><button id="br">처음 값으로</button></div></section>
+</main>
+<script>{
+const $=i=>document.getElementById(i),cv=$('cv'),c=cv.getContext('2d'),W=800,H=400,G=325;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let best=0;try{best=+localStorage.getItem('dino-best')||0}catch(e){}
+let mode='ready',d,obs,score,speed,next,duck=false,t=0,far=0,last=0,over=0;
+const val=i=>+$(i).value;
+function show(){$('og').value=val('g');$('oj').value=val('j');$('os').value=val('s')}
+function reset(){d={y:0,v:0,b:val('s')};obs=[];score=0;speed=val('s');next=.9;hud()}
+function hud(){$('hud').textContent=`최고 ${Math.max(best,Math.floor(score))}점`}
+function jump(){
+  if(mode==='over'&&performance.now()-over<400)return;
+  if(mode==='pause')return pause();
+  if(mode!=='run'){reset();mode='run'}
+  if(d.y===0){d.v=val('j')}
+}
+function pause(){if(mode==='run')mode='pause';else if(mode==='pause')mode='run';$('bp').textContent=mode==='pause'?'계속하기 (P)':'일시정지 (P)'}
+function spawn(){
+  const r=Math.random();
+  if(score>150&&r<.28)obs.push({k:'fly',x:W+40,w:46,h:24,y:50});
+  else if(r<.65)obs.push({k:'rock',x:W+40,w:48,h:38,y:0});
+  else obs.push({k:'mush',x:W+40,w:36,h:54,y:0});
+  // 간격: 짧게 35%, 보통 40%, 길게 25%. 점프 시간(air)보다는 항상 길게
+  const air=2*val('j')/val('g'),q=Math.random(),m=Math.random();
+  const k=Math.max(.45,1-(speed-d.b)/1000); // 빨라질수록 간격도 줄어듦
+  next=air+.1+k*(q<.35?m*.12:q<.75?.15+m*.35:.6+m*.6);
+}
+function step(dt){
+  t+=dt;far+=speed*dt;speed=Math.max(speed,Math.min(1100,speed+16*dt));score+=dt*10;
+  d.v-=val('g')*(duck&&d.y>0?2:1)*dt;d.y+=d.v*dt;
+  if(d.y<=0){d.y=0;d.v=0}
+  next-=dt;if(next<=0)spawn();
+  for(const o of obs)o.x-=speed*dt;
+  obs=obs.filter(o=>o.x>-80);
+  const low=duck&&d.y===0,h=low?36:66;
+  if(obs.some(o=>o.x+6<150&&o.x+o.w-6>100&&d.y<o.y+o.h-6&&d.y+h>o.y+4)){
+    mode='over';over=performance.now();
+    if(score>best){best=Math.floor(score);try{localStorage.setItem('dino-best',best)}catch(e){}}
+  }
+  hud();
+}
+const P=(col,f)=>{c.fillStyle=col;c.beginPath();f();c.fill()};
+const E=(col,x,y,a,b,r=0)=>P(col,()=>c.ellipse(x,y,a,b,r,0,7));
+const R=(col,x,y,w,h,r)=>P(col,()=>c.roundRect(x,y,w,h,r));
+function hills(col,base,amp,len,k){
+  const q=()=>{for(let x=0;x<=W;x+=10){const a=(x+far*k)/len,y=base-amp*(Math.sin(a)+.45*Math.sin(a*2.3+1));x?c.lineTo(x,y):c.moveTo(x,y)}};
+  P(col,()=>{q();c.lineTo(W,H);c.lineTo(0,H)});
+  c.strokeStyle='#8e8b8299';c.lineWidth=1.5;c.beginPath();q();c.stroke();
+}
+function dino(){
+  const x=122,y=G-d.y,low=duck&&d.y===0,run=mode==='run'&&d.y===0&&!calm?Math.sin(t*22)*8:0,A='#cc785c';
+  E('#00000066',x,G+6,Math.max(12,34-d.y/8),4);
+  R('#a9583e',x-15+run,y-14,11,15,5);R('#a9583e',x+6-run,y-14,11,15,5);
+  c.save();c.translate(x,y);if(low)c.scale(1.15,.56);
+  P(A,()=>{c.moveTo(-14,-36);c.quadraticCurveTo(-38,-26,-50,-38);c.quadraticCurveTo(-42,-6,-8,-9)});
+  for(const [a,b] of [[-26,-38],[-17,-52],[-3,-62]])E('#e8a55a',a,b,7,7);
+  E(A,0,-32,27,25);E('#f5f0e8',7,-25,16,16);
+  E(A,14,-52,21,17);E(A,22,-47,14,10);
+  E('#faf9f5',18,-57,6.5,7);
+  if(mode==='over'){c.strokeStyle='#141413';c.lineWidth=2.5;c.beginPath();c.moveTo(14,-61);c.lineTo(22,-53);c.moveTo(22,-61);c.lineTo(14,-53);c.stroke()}
+  else E('#141413',20,-57,3.4,4);
+  E('#141413',32,-50,1.5,1.5);E('#a9583e',18,-30,7,4,.5);
+  c.strokeStyle='#141413';c.lineWidth=1.6;c.lineCap='round';c.beginPath();c.arc(25,-46,7,.3,1.5);c.stroke();
+  c.restore();
+}
+function thing(o){
+  const x=o.x,b=G-o.y;
+  if(o.k==='rock'){P('#3d3d3a',()=>{c.moveTo(x-3,b+1);c.quadraticCurveTo(x,b-32,x+18,b-38);c.quadraticCurveTo(x+46,b-36,x+51,b+1)});P('#6c6a64',()=>{c.moveTo(x+4,b-12);c.quadraticCurveTo(x+6,b-32,x+20,b-35);c.quadraticCurveTo(x+16,b-18,x+4,b-12)})}
+  else if(o.k==='mush'){R('#8e8b82',x+11,b-32,15,33,5);P('#5db8a6',()=>{c.moveTo(x-5,b-26);c.bezierCurveTo(x-2,b-66,x+39,b-66,x+42,b-26);c.closePath()});E('#faf9f5',x+10,b-38,5,4);E('#faf9f5',x+26,b-43,6,5)}
+  else{const f=calm?0:Math.sin(t*40)*6;for(const [a,z] of [[18,-.4],[30,.4]]){E('#faf9f5',x+a,b-26-f/2,8,15,z);c.strokeStyle='#6c6a64';c.lineWidth=1.5;c.stroke()}R('#252523',x+8,b-16,38,8,4);E('#252523',x+6,b-12,9,9);E('#e8a55a',x+3,b-14,3,3)}
+}
+const SF='"Noto Serif KR",AppleMyungjo,Batang,serif',SS='Inter,"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+function text(a,b){c.textAlign='center';R('#181715',W/2-220,118,440,118,12);c.fillStyle='#faf9f5';c.font='36px '+SF;c.fillText(a,W/2,168);c.fillStyle='#a09d96';c.font='22px '+SS;c.fillText(b,W/2,208)}
+function draw(){
+  const w=cv.clientWidth*devicePixelRatio;if(Math.abs(cv.width-w)>1){cv.width=w;cv.height=w/2}
+  c.setTransform(cv.width/W,0,0,cv.width/W,0,0);
+  c.fillStyle='#f5f0e8';c.fillRect(0,0,W,H);
+  E('#e8a55a',640,105,44,44);
+  hills('#efe9de',215,30,130,.06);hills('#e8e0d2',262,24,95,.15);hills('#e6dfd8',300,14,60,.35);
+  c.fillStyle='#181715';c.fillRect(0,G,W,H-G);
+  for(let i=0;i<14;i++){const x=((i*67-far)%938+938)%938-50;R('#6c6a64',x,G+20+i*29%48,18+i%3*9,3,1.5)}
+  obs.forEach(thing);dino();
+  c.textAlign='left';c.fillStyle='#141413';c.font='52px '+SF;c.fillText(Math.floor(score)+'점',26,64);c.fillStyle='#6c6a64';c.font='500 24px '+SS;c.fillText(`속도 ${(speed/d.b).toFixed(1)}배`,28,100);
+  if(mode==='ready')text('눌러서 시작','장애물은 뛰어넘고 잠자리는 숙여요');
+  if(mode==='over')text(`${Math.floor(score)}점!`,'한 번 더 누르면 다시 시작');
+  if(mode==='pause')text('잠깐 쉬는 중','누르면 이어서 달려요');
+}
+function loop(now){const dt=Math.min(.033,(now-last)/1000||0);last=now;if(mode==='run')step(dt);draw();requestAnimationFrame(loop)}
+addEventListener('keydown',e=>{
+  if(e.target.matches('input,button')&&(e.code==='Space'||e.target.matches('input')))return;
+  if(e.code==='Space'||e.code==='ArrowUp'){e.preventDefault();if(!e.repeat)jump()}
+  if(e.code==='ArrowDown'){e.preventDefault();duck=true}
+  if(e.code==='KeyP'&&!e.repeat)pause();
+});
+addEventListener('keyup',e=>{if(e.code==='ArrowDown')duck=false});
+addEventListener('blur',()=>{duck=false;if(mode==='run')pause()});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();cv.focus({preventScroll:true});jump()});
+$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+$('bj').addEventListener('click',e=>{if(e.detail===0)jump()});
+$('bd').addEventListener('pointerdown',e=>{e.preventDefault();duck=true});
+for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>duck=false);
+$('bd').addEventListener('contextmenu',e=>e.preventDefault());
+$('bp').addEventListener('click',()=>{pause();$('bp').blur()});
+$('br').addEventListener('click',()=>{$('g').value=3200;$('j').value=1000;$('s').value=480;show()});
+for(const i of ['g','j','s'])$(i).addEventListener('input',show);
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({n:3,d,obs,score,speed,next,far,mode,g:val('g'),j:val('j'),s:val('s')}));
+function start(o){
+  reset();
+  if(o?.d&&o.n===3){for(const i of ['g','j','s'])$(i).value=o[i];({d,obs,score,speed,next,far,mode}=o);if(mode==='run')pause()}
+  show();hud();requestAnimationFrame(loop);
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}</script></body></html>
